@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { bookingDocuments, sendBookingVoucher } from './bokun-documents.js';
+import { calendarDate, departureTime } from './bokun-cart.js';
 
 function smtpSender() {
   const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env;
@@ -87,7 +88,7 @@ export function registerBookingLookup(app, { api, sendCode = smtpSender(), now =
     const booking = await authorized(req);
     return { booking: { confirmationCode: booking.confirmationCode, status: booking.status, currency: booking.currency,
       totalPrice: booking.totalPrice, totalPaid: booking.totalPaid, totalDue: booking.totalDue,
-      activities: (booking.activityBookings || []).map(item => ({ title: item.activity?.title || item.product?.title || 'Your activity', date: item.date, startTime: item.startTime, status: item.status || booking.status, guests: item.totalParticipants })),
+      activities: (booking.activityBookings || []).map(item => ({ title: item.activity?.title || item.product?.title || 'Your activity', date: calendarDate(item.date), startTime: departureTime(item.startTime), status: item.status || booking.status, guests: item.totalParticipants })),
     } };
   }));
   app.get('/api/bokun/lookup/documents', route(async req => ({ documents: bookingDocuments(await authorized(req)) })));

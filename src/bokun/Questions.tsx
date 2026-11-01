@@ -12,6 +12,14 @@ export function Questions({ questions = [], path, values, change }: { questions?
 }
 const fields = ['mainContactDetails', 'passengerDetails', 'questions', 'pickupQuestions', 'dropoffQuestions'] as const;
 const children = ['activityBookings', 'passengers', 'extras'] as const;
+export function QuestionReview({ group, path = 'booking', values }: { group: QuestionGroup; path?: string; values: Values }) {
+  return <div className="bk-answer-review">{fields.map(field => <dl key={field}>{group[field]?.map(question => {
+    const value = values[`${path}.${field}.${question.questionId}`] || question.answers || (question.defaultValue ? [question.defaultValue] : []);
+    if (!value.length) return null;
+    const labels = value.map(answer => question.answerOptions?.find(option => option.value === answer)?.label || answer);
+    return <div key={question.questionId}><dt>{question.label}</dt><dd>{labels.join(', ')}</dd></div>;
+  })}</dl>)}{children.map(field => group[field]?.map((child, index) => <section key={`${field}-${index}`}><h3>{child.activityTitle || (field === 'passengers' ? `Traveller ${index + 1}` : 'Additional details')}</h3><QuestionReview group={child} path={`${path}.${field}.${index}`} values={values} /></section>))}</div>;
+}
 export function QuestionTree({ group, path = 'booking', values, change }: { group: QuestionGroup; path?: string; values: Values; change: (key: string, value: string[]) => void }) {
   return <>{fields.map(field => <Questions key={field} questions={group[field]} path={`${path}.${field}`} values={values} change={change} />)}{children.map(field => group[field]?.map((child, i) => <fieldset className="bk-question-group" key={`${field}-${i}`}><legend>{child.activityTitle || (field === 'passengers' ? `Guest ${i + 1} · ${child.pricingCategoryTitle || ''}` : 'Additional details')}</legend><QuestionTree group={child} path={`${path}.${field}.${i}`} values={values} change={change} /></fieldset>))}</>;
 }

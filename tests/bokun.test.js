@@ -7,6 +7,53 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerBokun } from '../bokun-server.js';
 import { catalogueProduct, filterCatalogue } from '../bokun-catalogue.js';
+import { readProductLists } from '../bokun-product-lists.js';
+
+test('product lists unwrap activities, follow child lists without loops, merge lists, and never substitute other inventory', async () => {
+  const calls = [];
+  const api = async (method, path) => {
+    calls.push(path); assert.equal(method, 'GET');
+    if (path.startsWith('/product-list.json/77?')) return { items: [{ productCategory: 'ACTIVITIES', activity: { id: 1, title: 'Cruise', durationHours: 2 } }, { productCategory: 'ACCOMMODATION', accommodation: { id: 900, title: 'Hotel' } }], children: [{ id: 88 }] };
+    if (path.startsWith('/product-list.json/88?')) return { items: [{ activity: { id: 2, title: 'Walk' } }, { activity: { id: 1, title: 'Cruise', durationHours: 2 } }], children: [{ id: 77 }] };
+    if (path.startsWith('/product-list.json/99?')) return [{ product: { id: 3, title: 'Wildlife drive' } }];
+    if (path.startsWith('/product-list.json/100?')) return { items: [], children: [] };
+    throw Error('Unexpected API call');
+  };
+  const products = await readProductLists(api, '77,99,77');
+  assert.deepEqual(products.map(product => product.id), [1, 2, 3]);
+  assert.equal(products[0].durationTotalMinutes, 120);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(path => path.endsWith('?currency=USD&lang=EN')));
+  assert.deepEqual(await readProductLists(api, '100'), []);
+  await assert.rejects(readProductLists(api, ''), /BOKUN_PRODUCT_LIST_IDS/);
+  await assert.rejects(readProductLists(api, '../77'), /BOKUN_PRODUCT_LIST_IDS/);
+});
+
+test('homepage products and Activities catalogue use the same configured product list rather than activity search', async () => {
+  const nativeFetch = globalThis.fetch, previous = { ...process.env };
+  Object.assign(process.env, { BOKUN_API_BASE: 'https://lists-test.invalid', BOKUN_ACCESS_KEY: 'test-access', BOKUN_SECRET_KEY: 'test-secret', BOKUN_PRODUCT_SOURCE: 'lists', BOKUN_PRODUCT_LIST_IDS: '77', BOKUN_CURRENCY: 'USD', BOKUN_LANGUAGE: 'EN' });
+  let listCalls = 0;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://lists-test.invalid')) return nativeFetch(url, init);
+    assert.equal(String(url), 'https://lists-test.invalid/product-list.json/77?currency=USD&lang=EN');
+    assert.equal(init.method, 'GET'); listCalls++;
+    return Response.json({ items: [{ productCategory: 'ACTIVITIES', activity: { id: 55, title: 'New account activity', durationHours: 2, nextDefaultPriceMoney: { amount: 45, currency: 'USD' } } }], children: [] });
+  };
+  const app = express(); app.use(express.json()); registerBokun(app);
+  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}/api/bokun`;
+    const home = await (await nativeFetch(origin + '/products?page=1')).json();
+    const catalogue = await (await nativeFetch(origin + '/catalogue')).json();
+    assert.equal(home.totalHits, 1); assert.equal(home.items[0].id, 55);
+    assert.deepEqual(home.items, catalogue.items); assert.equal(listCalls, 1);
+    const search = await (await nativeFetch(origin + '/products?text=does-not-match')).json(); assert.equal(search.totalHits, 0);
+  } finally {
+    await new Promise(resolve => server.close(resolve)); globalThis.fetch = nativeFetch;
+    for (const key of Object.keys(process.env)) if (!(key in previous)) delete process.env[key];
+    Object.assign(process.env, previous);
+  }
+});
 
 test('catalogue filters precede pagination, respect durations, and never mix currencies or treat unknown prices as zero', () => {
   const products = Array.from({ length: 30 }, (_, i) => catalogueProduct({ id: i + 1, title: `Tour ${i + 1}` }, {
@@ -31,7 +78,7 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
   const nativeFetch = globalThis.fetch;
   const directory = mkdtempSync(join(tmpdir(), 'dove-bokun-test-'));
   const oldEnv = { ...process.env };
-  Object.assign(process.env, { BOKUN_API_BASE: 'https://bokun-test.invalid', BOKUN_ACCESS_KEY: 'test-access', BOKUN_SECRET_KEY: 'test-secret', PUBLIC_SITE_URL: 'http://localhost:5173', BOKUN_STATE_DIRECTORY: directory, BOKUN_ALLOW_PAY_LATER: 'false' });
+  Object.assign(process.env, { BOKUN_API_BASE: 'https://bokun-test.invalid', BOKUN_ACCESS_KEY: 'test-access', BOKUN_SECRET_KEY: 'test-secret', BOKUN_PRODUCT_SOURCE: 'search', PUBLIC_SITE_URL: 'http://localhost:5173', BOKUN_STATE_DIRECTORY: directory, BOKUN_ALLOW_PAY_LATER: 'false' });
   let submissions = 0;
   let payload;
   let bookingStatus = 'CONFIRMED';
@@ -46,6 +93,8 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
     if (!String(url).startsWith(process.env.BOKUN_API_BASE)) return nativeFetch(url, init);
     const path = String(url).replace(process.env.BOKUN_API_BASE, '');
     assert.equal(init.headers['X-Bokun-Signature'], createHmac('sha1', 'test-secret').update(init.headers['X-Bokun-Date'] + 'test-access' + init.method + path).digest('base64'));
+    if (/^\/cart.json\/[^/]+(?:\/activity)?\?currency=USD$/.test(path)) return Response.json({ totalPrice: 60, activityBookings: [{ id: 1, productConfirmationCode: 'CART-LINE', activity: { id: 1341941, title: 'Test' }, date: Date.parse('2026-11-03T00:00:00Z'), startTime: { hour: 12, minute: 0 }, totalPrice: 60, pricingCategoryBookings: [{ pricingCategory: { title: 'Adults' }, count: 3 }] }] });
+    if (/^\/cart.json\/[^/]+\/remove\/CART-LINE\?currency=USD$/.test(path)) return Response.json({ totalPrice: 0, activityBookings: [] });
     if (path === '/activity.json/search') {
       const request = JSON.parse(init.body);
       if (request.pageSize === 24) {
@@ -75,12 +124,17 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
   }
   let server = await start();
   const uuid = randomUUID();
-  const send = (path, body) => nativeFetch(`http://127.0.0.1:${server.address().port}/api/bokun${path}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const send = (path, body, method = body ? 'POST' : 'GET') => nativeFetch(`http://127.0.0.1:${server.address().port}/api/bokun${path}`, { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   try {
     assert.equal((await send('/cart/not-a-uuid')).status, 400);
     assert.equal((await send('/products/nope')).status, 400);
     assert.equal((await send('/products/1/availability?start=2026-10-01&end=2027-10-01')).status, 400);
     assert.equal((await send('/booking.json/secret')).status, 404);
+    const cartView = await (await send(`/cart/${uuid}`)).json();
+    assert.equal(cartView.activityBookings[0].date, '2026-11-03'); assert.equal(cartView.activityBookings[0].startTime, '12:00'); assert.equal(cartView.activityBookings[0].guestCount, 3);
+    const addedView = await (await send(`/cart/${uuid}/items`, { activityId: 1341941, passengers: [{ pricingCategoryId: 1 }] })).json();
+    assert.equal(addedView.activityBookings[0].date, '2026-11-03');
+    const removedView = await (await send(`/cart/${uuid}/items/CART-LINE`, undefined, 'DELETE')).json(); assert.equal(removedView.size, 0);
     await send('/products?text=river');
     const catalogue = await (await send('/catalogue?destination=Livingstone&category=Wildlife&duration=half-day&maxPrice=150&priceCurrency=USD')).json();
     assert.equal(catalogue.totalHits, 1); assert.equal(catalogue.items[0].id, 101);
@@ -88,6 +142,17 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
     await send('/catalogue?sort=title'); assert.equal(catalogueSearches, 2, 'metadata should be cached across filter changes');
     const available = await (await send(`/cart/${uuid}/checkout`)).json();
     assert.deepEqual(available.options.map(o => o.type), ['CUSTOMER_FULL_PAYMENT']);
+    const redirectOption = options.options.pop();
+    options.options.push({ ...redirectOption, paymentMethods: { allowedMethods: ['CARD'], cardProvider: { providerType: 'TOKEN', title: 'Channel token provider' } } });
+    const tokenCheckout = await (await send(`/cart/${uuid}/checkout`)).json();
+    assert.equal(tokenCheckout.options.length, 0);
+    assert.match(tokenCheckout.checkoutNotice, /Channel token provider.*payment-form integration/);
+    assert.equal((await send(`/cart/${uuid}/checkout`, { checkoutOption: 'CUSTOMER_FULL_PAYMENT' })).status, 400);
+    assert.equal(submissions, 0, 'unsupported provider types must not submit a booking');
+    options.options.pop();
+    const noCardCheckout = await (await send(`/cart/${uuid}/checkout`)).json();
+    assert.match(noCardCheckout.checkoutNotice, /API key.*booking channel/);
+    options.options.push(redirectOption);
     assert.equal((await send(`/cart/${uuid}/checkout`, { checkoutOption: 'AGENT_RESELLER' })).status, 400);
     const answers = { mainContactDetails: [{ questionId: 'email', values: ['guest@example.test'] }] };
     const result = await (await send(`/cart/${uuid}/checkout`, { checkoutOption: 'CUSTOMER_FULL_PAYMENT', bookingAnswers: answers })).json();

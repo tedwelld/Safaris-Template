@@ -24,8 +24,8 @@ export interface Availability {
   pricesByRate: { activityRateId: number; pricePerCategoryUnit?: { id: number; amount: { amount: number; currency: string } }[]; pricePerBooking?: { amount: number; currency: string } }[];
 }
 export interface Cart {
-  sessionId: string; currency: string; totalPrice: number; totalPriceInInvoiceCurrency?: number; size: number;
-  activityBookings: { id: number; activity: Product; date?: string; startTime?: { time?: string }; totalPrice: number; productConfirmationCode: string; pricingCategoryBookings?: unknown[] }[];
+  sessionId: string; currency: string; totalPrice: number | null; size: number;
+  activityBookings: { id: string; activity: { id: number | null; title: string; keyPhoto?: Photo }; date: string | null; startTime: string | null; totalPrice: number | null; productConfirmationCode: string; guestCount: number | null; guestCategories: { title: string; count: number }[] }[];
 }
 export interface Question {
   questionId: string; label: string; help?: string; required?: boolean; placeholder?: string;
@@ -41,7 +41,7 @@ export interface CheckoutOption {
   type: string; label: string; amount: number; currency: string; formattedAmount?: string; partialPayment?: boolean; minPartialAmount?: number;
   questions?: Question[]; paymentMethods: { cardProvider?: { title: string; questions?: Question[] } };
 }
-export interface Checkout { options: CheckoutOption[]; questions: QuestionGroup }
+export interface Checkout { options: CheckoutOption[]; questions: QuestionGroup; checkoutNotice?: string }
 export interface Booking { confirmationCode: string; status: string; totalPaid: number; totalDue: number; currency: string }
 export interface CheckoutResult {
   booking?: Booking; dccQuote?: unknown;

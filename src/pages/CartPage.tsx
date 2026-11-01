@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { bokun, cartId, money, type Cart } from '../bokun/api';
 import { BookingError, BookingSteps } from '../bokun/Shared';
+import { OrderSummary } from '../bokun/OrderSummary';
 export function CartPage() {
   const [cart, setCart] = useState<Cart>();
   const [error, setError] = useState('');
@@ -18,6 +19,20 @@ export function CartPage() {
     try { setCart(await bokun<Cart>(`/cart/${cartId()}/items/${encodeURIComponent(code)}`, undefined, 'DELETE')); window.dispatchEvent(new Event('bokun-cart-updated')); }
     catch (e) { setError((e as Error).message); } finally { setRemoving(''); }
   }
-  return <div className="route-page bk-page"><section className="page-intro"><span className="eyebrow">YOUR DOVE JOURNEY</span><h1>A few unforgettable<br /><em>moments, chosen by you.</em></h1><p>Review your experiences before we take care of the details.</p></section><section className="section-wrap"><BookingSteps step={1} />{error && <BookingError message={error} retry={() => { setLoading(true); setError(''); setRetry(retry + 1); }} />}{loading ? <p role="status">Retrieving your selection…</p> : cart?.activityBookings?.length ? <div className="bk-cart-layout"><div>{cart.activityBookings.map(item => <article className="bk-cart-item" key={item.id}><img src={item.activity.keyPhoto?.originalUrl || '/images/safari.jpg'} alt="" /><div><span className="eyebrow">YOUR EXPERIENCE</span><h2><Link to={`/product/${item.activity.id}`}>{item.activity.title}</Link></h2><p>{item.date ? item.date.slice(0, 10) : 'Flexible pass'}{item.startTime?.time && ` · ${item.startTime.time}`}<br />{item.pricingCategoryBookings?.length || 0} guests</p><button className="text-link" disabled={Boolean(removing)} onClick={() => remove(item.productConfirmationCode)}>{removing === item.productConfirmationCode ? 'Removing…' : 'Remove experience'}</button></div><strong>{money(item.totalPrice, cart.currency)}<small>{cart.currency}</small></strong></article>)}<Link className="text-link" to="/activities"><i className="pi pi-plus" aria-hidden="true" /> Add another experience</Link></div><aside className="bk-summary"><span className="eyebrow">A JOURNEY TAKING SHAPE</span><h2>Your selection.</h2><p>{cart.activityBookings.length} {cart.activityBookings.length === 1 ? 'experience' : 'experiences'} to look forward to.</p><p>Final currency, fees, payment options and total are confirmed at checkout.</p><Link className="primary-btn" to="/checkout">Continue to checkout <i className="pi pi-arrow-right" aria-hidden="true" /></Link><p className="bk-small">Your selection does not reserve availability until the booking is processed.</p></aside></div> : !error && <div className="bk-message"><i className="pi pi-compass" aria-hidden="true" /><h2>Your journey is still unwritten.</h2><p>Start with an experience you’ll remember.</p><Link className="primary-btn" to="/activities">Explore experiences</Link></div>}</section></div>;
+  return <div className="route-page bk-page"><section className="bk-flow-heading section-wrap"><span className="eyebrow">YOUR DOVE JOURNEY</span><h1>Your shopping cart.</h1><p>Review your activities, dates and travellers before continuing.</p></section>
+    <section className="section-wrap bk-flow-body"><BookingSteps step={1} />
+      {error && <BookingError message={error} retry={() => { setLoading(true); setError(''); setRetry(value => value + 1); }} />}
+      {loading ? <p role="status">Retrieving your selection…</p> : cart?.activityBookings?.length ? <div className="bk-cart-layout"><div>
+        {cart.activityBookings.map(item => <article className="bk-cart-item" key={item.id}>
+          <img src={item.activity.keyPhoto?.originalUrl || '/images/safari.jpg'} alt="" />
+          <div><span className="eyebrow">YOUR EXPERIENCE</span><h2>{item.activity.id ? <Link to={`/product/${item.activity.id}`}>{item.activity.title}</Link> : item.activity.title}</h2>
+            <p><i className="pi pi-calendar" aria-hidden="true" /> {item.date || 'Flexible pass'}{item.startTime && ` · ${item.startTime}`}</p>
+            {item.guestCategories.length ? <p>{item.guestCategories.map(category => `${category.count} × ${category.title}`).join(' · ')}</p> : item.guestCount !== null && <p>{item.guestCount} {item.guestCount === 1 ? 'traveller' : 'travellers'}</p>}
+            <button className="text-link" disabled={Boolean(removing) || !item.productConfirmationCode} onClick={() => remove(item.productConfirmationCode)}>{removing === item.productConfirmationCode ? 'Removing…' : 'Remove activity'}</button>
+          </div><strong>{item.totalPrice !== null ? money(item.totalPrice, cart.currency) : 'At checkout'}<small>{cart.currency}</small></strong>
+        </article>)}
+        <Link className="secondary-btn" to="/activities"><i className="pi pi-plus" aria-hidden="true" /> Continue browsing</Link>
+      </div><OrderSummary cart={cart}><Link className="primary-btn" to="/checkout">Continue booking <i className="pi pi-arrow-right" aria-hidden="true" /></Link><p className="bk-small">Your cart does not reserve a place until the booking is processed.</p></OrderSummary></div> : !error && <div className="bk-message"><i className="pi pi-compass" aria-hidden="true" /><h2>Your cart is waiting for an adventure.</h2><p>Choose an activity and departure to begin.</p><Link className="primary-btn" to="/activities">Explore activities</Link></div>}
+    </section></div>;
 }
 

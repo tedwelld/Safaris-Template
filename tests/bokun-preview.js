@@ -3,6 +3,7 @@
 import express from 'express';
 import { catalogueProduct, filterCatalogue } from '../bokun-catalogue.js';
 import { registerBookingLookup } from '../booking-lookup.js';
+import { normalizeCart } from '../bokun-cart.js';
 const app = express();
 app.use(express.json());
 const product = {
@@ -29,18 +30,18 @@ app.get('/api/bokun/catalogue', (req, res) => {
 app.get('/api/bokun/products/:id', (req, res) => res.json(products.find(item => item.id === Number(req.params.id)) || product));
 app.get('/api/bokun/products/:id/places', (_req, res) => res.json({ pickupPlaces: [], dropoffPlaces: [] }));
 app.get('/api/bokun/products/:id/availability', (req, res) => res.json([{ id: 'test-slot', date: Date.parse(req.query.start), startTime: '16:00', startTimeId: 9, unlimitedAvailability: false, availabilityCount: 8, rates: [{ id: 10, title: 'Classic sunset cruise', pricingCategoryIds: [1, 2] }], pricesByRate: [{ activityRateId: 10, pricePerCategoryUnit: [{ id: 1, amount: { amount: 65, currency: 'USD' } }, { id: 2, amount: { amount: 35, currency: 'USD' } }] }] }]));
-app.get('/api/bokun/cart/:uuid', (req, res) => res.json(carts.get(req.params.uuid) || emptyCart(req.params.uuid)));
+app.get('/api/bokun/cart/:uuid', (req, res) => res.json(normalizeCart(carts.get(req.params.uuid) || emptyCart(req.params.uuid))));
 app.post('/api/bokun/cart/:uuid/items', (req, res) => {
   const cart = carts.get(req.params.uuid) || emptyCart(req.params.uuid);
   const price = req.body.passengers.reduce((total, p) => total + (p.pricingCategoryId === 1 ? 65 : 35), 0);
-  cart.activityBookings.push({ id: Date.now(), productConfirmationCode: `LOCAL-TEST-${cart.size + 1}`, activity: products.find(item => item.id === req.body.activityId) || product, date: req.body.date, startTime: { time: '16:00' }, totalPrice: price, pricingCategoryBookings: req.body.passengers });
-  cart.totalPrice += price; cart.size++; carts.set(req.params.uuid, cart); res.json(cart);
+  cart.activityBookings.push({ id: Date.now(), productConfirmationCode: `LOCAL-TEST-${cart.size + 1}`, activity: products.find(item => item.id === req.body.activityId) || product, date: Date.parse(req.body.date), startTime: { hour: 16, minute: 0 }, totalPrice: price, pricingCategoryBookings: req.body.passengers });
+  cart.totalPrice += price; cart.size++; carts.set(req.params.uuid, cart); res.json(normalizeCart(cart));
 });
 app.delete('/api/bokun/cart/:uuid/items/:code', (req, res) => {
   const cart = carts.get(req.params.uuid) || emptyCart(req.params.uuid);
   cart.activityBookings = cart.activityBookings.filter(item => item.productConfirmationCode !== req.params.code);
   cart.size = cart.activityBookings.length; cart.totalPrice = cart.activityBookings.reduce((sum, item) => sum + item.totalPrice, 0);
-  carts.set(req.params.uuid, cart); res.json(cart);
+  carts.set(req.params.uuid, cart); res.json(normalizeCart(cart));
 });
 const question = (id, label, format) => ({ questionId: id, label, required: true, dataFormat: format, dataType: 'SHORT_TEXT' });
 app.get('/api/bokun/cart/:uuid/checkout', (req, res) => {

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "server": "node server.js",
-    "test:bokun": "node --test tests/bokun.test.js tests/booking-lookup.test.js",
+    "test:bokun": "node --test tests/bokun.test.js tests/booking-lookup.test.js tests/bokun-cart.test.js",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

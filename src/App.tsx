@@ -15,6 +15,7 @@ import { CheckoutPage, CheckoutReturnPage } from "./pages/CheckoutPage";
 import './bokun/bokun.css';
 import { HeaderCart } from './bokun/HeaderCart';
 import { BookingLookupPage } from './pages/BookingLookupPage';
+import { BookingBoundary } from './bokun/BookingBoundary';
 
 const navItems = [
   { label: "Home", to: "/", icon: "pi-home" },
@@ -81,7 +82,7 @@ function App() {
       </a>
       <div className="fixed-header" ref={fixedHeader}>
       <div className="utility-bar">
-        <span>EXTRAORDINARY PLACES. PERSONAL JOURNEYS.</span>
+        <span>YOUR JOURNEY CHANGES LIVES</span>
         <div className="utility-links"><Link to="/my-booking">My booking <i className="pi pi-ticket" aria-hidden="true" /></Link>
         <Link to="/contact">
           Talk to a safari specialist <i className="pi pi-arrow-up-right" aria-hidden="true" />
@@ -137,7 +138,7 @@ function App() {
       )}
       </div>
       <main id="main">
-        <Routes>
+        <BookingBoundary key={location.pathname}><Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/activities" element={<ActivitiesPage />} />
@@ -164,7 +165,7 @@ function App() {
               </section>
             }
           />
-        </Routes>
+        </Routes></BookingBoundary>
       </main>
       <section className="journey-cta">
         <img

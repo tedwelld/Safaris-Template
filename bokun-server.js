@@ -4,13 +4,18 @@ import { resolve } from 'node:path';
 import { catalogueProduct, filterCatalogue } from './bokun-catalogue.js';
 import { registerBookingLookup } from './booking-lookup.js';
 import { bookingDocuments, sendBookingVoucher } from './bokun-documents.js';
+import { readProductLists } from './bokun-product-lists.js';
+import { normalizeCart } from './bokun-cart.js';
 
 // Only these application operations are exposed; this is not an open API proxy.
 export function registerBokun(app) {
-  const base = process.env.BOKUN_API_BASE || 'https://api.bokun.is';
+  const base = (process.env.BOKUN_API_BASE || process.env.BOKUN_API_BASE_URL || 'https://api.bokun.io').replace(/\/$/, '');
   const access = process.env.BOKUN_ACCESS_KEY;
   const secret = process.env.BOKUN_SECRET_KEY;
   const currency = process.env.BOKUN_CURRENCY || 'USD';
+  const productListIds = process.env.BOKUN_PRODUCT_LIST_IDS || process.env.BOKUN_PRODUCT_LIST_ID || '';
+  const productSource = (process.env.BOKUN_PRODUCT_SOURCE || (productListIds ? 'lists' : 'search')).trim();
+  const language = process.env.BOKUN_LANGUAGE || 'EN';
   const checkouts = new Map();
   const stateDirectory = resolve(process.env.BOKUN_STATE_DIRECTORY || '.bokun-checkouts');
   function getState(uuid) {
@@ -54,7 +59,9 @@ export function registerBokun(app) {
     } catch (error) { res.status(error.status || 502).json({ message: error.message || 'Bookings are temporarily unavailable.' }); }
   };
   registerBookingLookup(app, { api });
-  app.get('/api/bokun/products', route(req => api('POST', '/activity.json/search', {
+  app.get('/api/bokun/products', route(async req => productSource !== 'search'
+    ? filterCatalogue(await catalogue(), { text: req.query.text, page: req.query.page })
+    : api('POST', '/activity.json/search', {
     page: Math.max(1, Math.min(1000, Number(req.query.page) || 1)), pageSize: 24,
     ...(req.query.text ? { textFilter: { text: String(req.query.text).slice(0, 150), searchTitle: true, searchKeywords: true, searchFullText: true } } : {}),
   })));
@@ -64,6 +71,8 @@ export function registerBokun(app) {
     if (catalogueCache && Date.now() < catalogueExpires) return catalogueCache;
     catalogueExpires = Date.now() + 60000;
     catalogueCache = (async () => {
+      if (productSource === 'lists') return readProductLists(api, productListIds, currency, language);
+      if (productSource !== 'search') throw Object.assign(new Error('BOKUN_PRODUCT_SOURCE must be lists or search.'), { status: 503 });
       const summaries = new Map();
       for (let page = 1; ; page++) {
         const data = await api('POST', '/activity.json/search', { page, pageSize: 100 });
@@ -97,25 +106,29 @@ export function registerBokun(app) {
     }
     return api('GET', `/activity.json/${req.params.id}/availabilities?start=${start}&end=${end}&currency=${encodeURIComponent(currency)}`);
   }));
-  app.get('/api/bokun/cart/:uuid', route(async req => ({ ...await api('GET', `/cart.json/${req.params.uuid}?currency=${encodeURIComponent(currency)}`), currency })));
+  app.get('/api/bokun/cart/:uuid', route(async req => normalizeCart(await api('GET', `/cart.json/${req.params.uuid}?currency=${encodeURIComponent(currency)}`), currency)));
   app.post('/api/bokun/cart/:uuid/items', route(req => {
     const { activityId, date, startTimeId, rateId, passengers, pickup, pickupPlaceId, pickupDescription, dropoff, dropoffPlaceId, dropoffDescription } = req.body || {};
     if (!Number.isInteger(activityId) || !Array.isArray(passengers) || !passengers.length || passengers.length > 100 || passengers.some(p => !Number.isInteger(p.pricingCategoryId))) {
       throw Object.assign(new Error('Choose an experience and at least one guest.'), { status: 400 });
     }
     assertEditable(req.params.uuid);
-    return api('POST', `/cart.json/${req.params.uuid}/activity?currency=${encodeURIComponent(currency)}`, { activityId, date, startTimeId, rateId, passengers, pickup, pickupPlaceId, pickupDescription, dropoff, dropoffPlaceId, dropoffDescription });
+    return api('POST', `/cart.json/${req.params.uuid}/activity?currency=${encodeURIComponent(currency)}`, { activityId, date, startTimeId, rateId, passengers, pickup, pickupPlaceId, pickupDescription, dropoff, dropoffPlaceId, dropoffDescription }).then(cart => normalizeCart(cart, currency));
   }));
   app.delete('/api/bokun/cart/:uuid/items/:code', route(req => {
     assertEditable(req.params.uuid);
-    return api('GET', `/cart.json/${req.params.uuid}/remove/${encodeURIComponent(req.params.code)}?currency=${encodeURIComponent(currency)}`).then(cart => ({ ...cart, currency }));
+    return api('GET', `/cart.json/${req.params.uuid}/remove/${encodeURIComponent(req.params.code)}?currency=${encodeURIComponent(currency)}`).then(cart => normalizeCart(cart, currency));
   }));
   const customerOptions = data => (data.options || []).filter(option =>
     (['CUSTOMER_FULL_PAYMENT', 'CUSTOMER_PARTIAL_PAYMENT'].includes(option.type) && option.paymentMethods?.allowedMethods?.includes('CARD') && option.paymentMethods.cardProvider?.providerType === 'REDIRECT') ||
     (process.env.BOKUN_ALLOW_PAY_LATER === 'true' && option.type === 'CUSTOMER_NO_PAYMENT' && option.paymentMethods?.allowedMethods?.includes('CASH')));
   app.get('/api/bokun/cart/:uuid/checkout', route(async req => {
     const data = await api('GET', `/checkout.json/options/shopping-cart/${req.params.uuid}?currency=${encodeURIComponent(currency)}`);
-    return { ...data, options: customerOptions(data) };
+    const options = customerOptions(data);
+    const unsupported = (data.options || []).find(option => ['CUSTOMER_FULL_PAYMENT', 'CUSTOMER_PARTIAL_PAYMENT'].includes(option.type) && option.paymentMethods?.allowedMethods?.includes('CARD') && option.paymentMethods.cardProvider?.providerType !== 'REDIRECT');
+    return { ...data, options, checkoutNotice: !options.length && unsupported
+      ? `The booking channel uses ${unsupported.paymentMethods.cardProvider?.title || 'a payment provider'} that requires an additional payment-form integration. Please contact our team to complete this booking.`
+      : !options.length ? 'No supported online card payment is available for this selection. Check that the website API key is assigned to the booking channel with your payment provider.' : undefined };
   }));
   app.post('/api/bokun/cart/:uuid/checkout', route(async req => {
     const uuid = req.params.uuid;
@@ -145,7 +158,7 @@ export function registerBokun(app) {
       // Store only payment continuation and a reference, rather than customer details.
       state.result = { redirectRequest: result.redirectRequest, booking: result.booking && { confirmationCode: result.booking.confirmationCode, status: result.booking.status, totalPaid: result.booking.totalPaid, totalDue: result.booking.totalDue, currency: result.booking.currency }, dccQuote: result.dccQuote };
       saveState(uuid, state);
-      return result;
+      return state.result;
     } catch (error) {
       // A timeout may occur after Bókun accepted a booking. Do not submit it twice.
       if (submitted) {
