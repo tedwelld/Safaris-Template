@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { createHmac, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerBokun } from '../bokun-server.js';
@@ -80,6 +80,7 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
   const oldEnv = { ...process.env };
   Object.assign(process.env, { BOKUN_API_BASE: 'https://bokun-test.invalid', BOKUN_ACCESS_KEY: 'test-access', BOKUN_SECRET_KEY: 'test-secret', BOKUN_PRODUCT_SOURCE: 'search', PUBLIC_SITE_URL: 'http://localhost:5173', BOKUN_STATE_DIRECTORY: directory, BOKUN_ALLOW_PAY_LATER: 'false' });
   let submissions = 0;
+  let checkoutFailureStatus;
   let payload;
   let bookingStatus = 'CONFIRMED';
   let ticketRequests = 0;
@@ -111,6 +112,8 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
     if (path.startsWith('/checkout.json/options/')) return Response.json(options);
     if (path.startsWith('/checkout.json/submit')) {
       submissions++; payload = JSON.parse(init.body);
+      if (checkoutFailureStatus) return Response.json({ message: 'private supplier error / guest data' }, { status: checkoutFailureStatus });
+      if (payload.checkoutOption === 'CUSTOMER_NO_PAYMENT') return Response.json({ booking: { confirmationCode: 'UNPAID-123', status: 'CONFIRMED', currency: 'USD', totalPaid: 0, totalDue: 95 } });
       return Response.json({ booking: { confirmationCode: 'TEST-123', status: 'RESERVED', currency: 'USD', totalPaid: 0, totalDue: 95 }, redirectRequest: { url: 'https://payment.example.test/pay', method: 'GET', parameters: [] } });
     }
     if (path === '/booking.json/booking/TEST-123') return Response.json({ confirmationCode: 'TEST-123', status: bookingStatus, totalPaid: 95, totalDue: 0, currency: 'USD', customer: { private: true }, activityBookings: [{ productConfirmationCode: 'ACT-123', status: 'CONFIRMED', activity: { title: 'River cruise' } }, { productConfirmationCode: 'CANCELLED-123', status: 'CANCELLED', activity: { title: 'Cancelled activity' } }] });
@@ -181,6 +184,40 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
     assert.equal((await send(`/cart/${uuid}/documents/ACT-123`)).status, 409);
     assert.equal(ticketRequests, 1, 'unauthorized or cancelled vouchers must never be fetched from the supplier');
     assert.equal((await send(`/cart/${uuid}/items`, { activityId: 1, passengers: [{ pricingCategoryId: 1 }] })).status, 409);
+    options.options.splice(0, options.options.length, { type: 'CUSTOMER_NO_PAYMENT', label: 'Pay later', amount: 95, currency: 'USD' });
+    const unpaidId = randomUUID();
+    assert.equal((await send(`/cart/${unpaidId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT' })).status, 400, 'pay later requires website opt-in');
+    process.env.BOKUN_ALLOW_PAY_LATER = 'true';
+    const unpaidOptions = await (await send(`/cart/${unpaidId}/checkout`)).json();
+    assert.equal(unpaidOptions.options[0].type, 'CUSTOMER_NO_PAYMENT');
+    assert.deepEqual(unpaidOptions.options[0].paymentMethods, {}, 'live no-payment shape is safe for the frontend');
+    const unpaid = await (await send(`/cart/${unpaidId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT', bookingAnswers: answers, amount: 95, paymentMethod: 'CASH' })).json();
+    assert.equal(unpaid.booking.status, 'CONFIRMED'); assert.equal(unpaid.booking.totalPaid, 0); assert.equal(unpaid.booking.totalDue, 95);
+    assert.equal(unpaid.redirectRequest, undefined);
+    assert.equal(payload.paymentMethod, 'CASH', 'the offline method accompanies the no-payment option');
+    assert.equal(payload.amount, undefined); assert.equal(payload.uti, undefined);
+    assert.equal(payload.successUrl, undefined); assert.equal(payload.cardPaymentProviderAnswers, undefined);
+    const rejectedId = randomUUID();
+    checkoutFailureStatus = 400;
+    const rejected = await send(`/cart/${rejectedId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT', bookingAnswers: answers });
+    assert.equal(rejected.status, 400);
+    assert.doesNotMatch(JSON.stringify(await rejected.json()), /private supplier/);
+    assert.equal(existsSync(join(directory, `${rejectedId}.json`)), false, 'an explicit rejection must release the durable lock');
+    checkoutFailureStatus = undefined;
+    assert.equal((await send(`/cart/${rejectedId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT', bookingAnswers: answers })).status, 200, 'corrected details can be submitted');
+    const uncertainId = randomUUID(); checkoutFailureStatus = 503;
+    assert.equal((await send(`/cart/${uncertainId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT', bookingAnswers: answers })).status, 409);
+    const countBeforeRetry = submissions;
+    checkoutFailureStatus = undefined;
+    await new Promise(resolve => server.close(resolve)); server = await start();
+    assert.equal((await send(`/cart/${uncertainId}/checkout`, { checkoutOption: 'CUSTOMER_NO_PAYMENT', bookingAnswers: answers })).status, 409);
+    assert.equal(submissions, countBeforeRetry, 'uncertain submissions remain protected across restart');
+    options.options.splice(0, options.options.length, { type: 'CUSTOMER_PARTIAL_PAYMENT', partialPayment: true, minPartialAmount: 30, amount: 95, currency: 'USD', paymentMethods: { allowedMethods: ['CARD'], cardProvider: { providerType: 'REDIRECT', uti: 'deposit-uti' } } });
+    const depositId = randomUUID();
+    assert.equal((await (await send(`/cart/${depositId}/checkout`)).json()).options[0].minPartialAmount, 30);
+    await send(`/cart/${depositId}/checkout`, { checkoutOption: 'CUSTOMER_PARTIAL_PAYMENT', bookingAnswers: answers, amount: 0.01 });
+    assert.equal(payload.amount, 30, 'deposit must use the supplier amount, never a client amount');
+    assert.equal(payload.paymentMethod, 'CARD'); assert.equal(payload.uti, 'deposit-uti');
   } finally {
     await new Promise(resolve => server.close(resolve)); globalThis.fetch = nativeFetch;
     for (const key of Object.keys(process.env)) if (!(key in oldEnv)) delete process.env[key];

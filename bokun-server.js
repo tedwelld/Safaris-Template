@@ -1,11 +1,12 @@
 import { createHmac } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { catalogueProduct, filterCatalogue } from './bokun-catalogue.js';
 import { registerBookingLookup } from './booking-lookup.js';
 import { bookingDocuments, sendBookingVoucher } from './bokun-documents.js';
 import { readProductLists } from './bokun-product-lists.js';
 import { normalizeCart } from './bokun-cart.js';
+import { createBookingEmailSender } from './booking-emails.js';
 
 // Only these application operations are exposed; this is not an open API proxy.
 export function registerBokun(app) {
@@ -17,6 +18,8 @@ export function registerBokun(app) {
   const productSource = (process.env.BOKUN_PRODUCT_SOURCE || (productListIds ? 'lists' : 'search')).trim();
   const language = process.env.BOKUN_LANGUAGE || 'EN';
   const checkouts = new Map();
+  const sendBookingEmail = createBookingEmailSender();
+  const notificationsInProgress = new Set();
   const stateDirectory = resolve(process.env.BOKUN_STATE_DIRECTORY || '.bokun-checkouts');
   function getState(uuid) {
     if (checkouts.has(uuid)) return checkouts.get(uuid);
@@ -46,7 +49,8 @@ export function registerBokun(app) {
     });
     if (!response.ok) {
       // Supplier responses may contain personal data. Never forward raw errors.
-      throw Object.assign(new Error(response.status === 404 ? 'This experience could not be found.' : 'Bókun could not complete this request. Check your selection and try again.'), { status: response.status === 404 ? 404 : 502 });
+      const rejected = [400, 401, 403, 404, 422, 429].includes(response.status);
+      throw Object.assign(new Error(response.status === 404 ? 'This experience could not be found.' : response.status === 400 || response.status === 422 ? 'Bókun rejected the booking details. Check all required traveller and contact fields before trying again.' : response.status === 401 || response.status === 403 ? 'The booking channel does not permit this checkout. Please contact our team.' : 'Bókun could not complete this request. Check your selection and try again.'), { status: [400, 422, 429].includes(response.status) ? response.status : response.status === 404 ? 404 : 502, upstreamStatus: response.status, definitiveRejection: rejected });
     }
     return raw ? response : response.json();
   }
@@ -121,7 +125,9 @@ export function registerBokun(app) {
   }));
   const customerOptions = data => (data.options || []).filter(option =>
     (['CUSTOMER_FULL_PAYMENT', 'CUSTOMER_PARTIAL_PAYMENT'].includes(option.type) && option.paymentMethods?.allowedMethods?.includes('CARD') && option.paymentMethods.cardProvider?.providerType === 'REDIRECT') ||
-    (process.env.BOKUN_ALLOW_PAY_LATER === 'true' && option.type === 'CUSTOMER_NO_PAYMENT' && option.paymentMethods?.allowedMethods?.includes('CASH')));
+    // No-payment options legitimately omit paymentMethods: nothing is collected now.
+    (process.env.BOKUN_ALLOW_PAY_LATER === 'true' && option.type === 'CUSTOMER_NO_PAYMENT'))
+    .map(option => ({ ...option, paymentMethods: option.paymentMethods || {} }));
   app.get('/api/bokun/cart/:uuid/checkout', route(async req => {
     const data = await api('GET', `/checkout.json/options/shopping-cart/${req.params.uuid}?currency=${encodeURIComponent(currency)}`);
     const options = customerOptions(data);
@@ -145,15 +151,17 @@ export function registerBokun(app) {
       const origin = process.env.PUBLIC_SITE_URL;
       if (!origin || !/^https?:\/\//.test(origin)) throw Object.assign(new Error('Online checkout is being configured. Please contact us to book.'), { status: 503 });
       const returnUrl = new URL('/checkout/return', origin).href;
+      const payLater = option.type === 'CUSTOMER_NO_PAYMENT';
       saveState(uuid, state);
       submitted = true;
       const result = await api('POST', `/checkout.json/submit?currency=${encodeURIComponent(currency)}`, {
         source: 'SHOPPING_CART', shoppingCart: { uuid, bookingAnswers: req.body.bookingAnswers },
-        checkoutOption: option.type, paymentMethod: option.type === 'CUSTOMER_NO_PAYMENT' ? 'CASH' : 'CARD',
-        checkoutOptionAnswers: req.body.checkoutOptionAnswers, cardPaymentProviderAnswers: req.body.cardPaymentProviderAnswers,
-        uti: option.paymentMethods.cardProvider?.uti, sendNotificationToMainContact: true, showPricesInNotification: true,
+        checkoutOption: option.type, paymentMethod: payLater ? 'CASH' : 'CARD',
+        checkoutOptionAnswers: req.body.checkoutOptionAnswers,
+        ...(!payLater ? { cardPaymentProviderAnswers: req.body.cardPaymentProviderAnswers, uti: option.paymentMethods.cardProvider?.uti,
+          successUrl: `${returnUrl}?status=success`, errorUrl: `${returnUrl}?status=error`, cancelUrl: `${returnUrl}?status=cancelled` } : {}),
+        sendNotificationToMainContact: true, showPricesInNotification: true,
         ...(option.partialPayment ? { amount: option.minPartialAmount, currency: option.currency } : {}),
-        successUrl: `${returnUrl}?status=success`, errorUrl: `${returnUrl}?status=error`, cancelUrl: `${returnUrl}?status=cancelled`,
       });
       // Store only payment continuation and a reference, rather than customer details.
       state.result = { redirectRequest: result.redirectRequest, booking: result.booking && { confirmationCode: result.booking.confirmationCode, status: result.booking.status, totalPaid: result.booking.totalPaid, totalDue: result.booking.totalDue, currency: result.booking.currency }, dccQuote: result.dccQuote };
@@ -161,19 +169,46 @@ export function registerBokun(app) {
       return state.result;
     } catch (error) {
       // A timeout may occur after Bókun accepted a booking. Do not submit it twice.
-      if (submitted) {
+      if (submitted && !error.definitiveRejection) {
         state.pending = true;
+        state.upstreamStatus = error.upstreamStatus;
+        saveState(uuid, state);
         throw Object.assign(new Error('We could not verify the checkout result. Please contact us before making another booking.'), { status: 409 });
       }
       checkouts.delete(uuid);
+      if (submitted) {
+        const file = resolve(stateDirectory, `${uuid}.json`);
+        if (existsSync(file)) unlinkSync(file);
+      }
       throw error;
     }
   }));
   app.get('/api/bokun/cart/:uuid/result', route(async req => {
-    const result = getState(req.params.uuid)?.result;
+    const state = getState(req.params.uuid);
+    const result = state?.result;
     const code = result?.booking?.confirmationCode;
     if (!code) return { verified: false };
     const booking = await api('GET', `/booking.json/booking/${encodeURIComponent(code)}`);
+    if (String(booking.status).toUpperCase() === 'CONFIRMED' && !notificationsInProgress.has(req.params.uuid)) {
+      const uuid = req.params.uuid;
+      notificationsInProgress.add(uuid);
+      void (async () => {
+        try {
+          state.emailNotifications ||= {};
+          for (const recipient of ['admin', 'guest']) {
+            if (state.emailNotifications[recipient]) continue;
+            try {
+              const sent = await sendBookingEmail(booking, recipient);
+              state.emailNotifications[recipient] = sent ? 'sent' : 'skipped';
+              saveState(uuid, state);
+            } catch {
+              // Email delivery must not change the result of a booking that Bókun confirmed.
+              console.warn(`Booking ${recipient} notification failed for a confirmed checkout.`);
+            }
+          }
+        } finally { notificationsInProgress.delete(uuid); }
+      })();
+    }
     return { verified: true, booking: { confirmationCode: booking.confirmationCode, status: booking.status, totalPaid: booking.totalPaid, totalDue: booking.totalDue, currency: booking.currency } };
   }));
   async function checkoutBooking(uuid) {
