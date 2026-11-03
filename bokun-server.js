@@ -7,6 +7,7 @@ import { bookingDocuments, sendBookingVoucher } from './bokun-documents.js';
 import { readProductLists } from './bokun-product-lists.js';
 import { normalizeCart } from './bokun-cart.js';
 import { createBookingEmailSender } from './booking-emails.js';
+import { bokunEmbedConfig } from './bokun-embed.js';
 
 // Only these application operations are exposed; this is not an open API proxy.
 export function registerBokun(app) {
@@ -63,6 +64,10 @@ export function registerBokun(app) {
     } catch (error) { res.status(error.status || 502).json({ message: error.message || 'Bookings are temporarily unavailable.' }); }
   };
   registerBookingLookup(app, { api });
+  app.get('/api/bokun/embed', route(() => {
+    const { enabled, loaderUrl, widgetUrl } = bokunEmbedConfig();
+    return { enabled, loaderUrl, widgetUrl };
+  }));
   app.get('/api/bokun/products', route(async req => productSource !== 'search'
     ? filterCatalogue(await catalogue(), { text: req.query.text, page: req.query.page })
     : api('POST', '/activity.json/search', {

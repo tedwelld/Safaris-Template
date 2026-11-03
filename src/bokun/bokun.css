@@ -1,3 +1,5 @@
+.bokun-embed { width: 100%; margin: 8px 0 18px; }
+.bokun-embed .bokunWidget { width: 100%; min-height: 240px; }
 .bk-page { background: #faf9f5; }
 .bk-flow-heading.section-wrap { padding-top: 42px; padding-bottom: 20px; }
 .bk-flow-heading h1 { font-size: clamp(40px, 5vw, 64px); margin: 16px 0; }

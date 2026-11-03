@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { EnquiryForm } from "../components/EnquiryForm";
+import { BokunEmbed } from "../bokun/BokunEmbed";
 export function BookingPage() {
   const [params] = useSearchParams();
   return (
@@ -31,7 +32,12 @@ export function BookingPage() {
             interest={params.get("trip") || ""}
             planning
           />
-          <section className="booking-widget-panel"><h2>Already know your next adventure?</h2><p>Explore our experiences and choose your preferred date with live availability.</p><Link className="primary-btn" to="/activities">Book an experience <i className="pi pi-arrow-up-right" aria-hidden="true" /></Link></section>
+          <section className="booking-widget-panel">
+            <h2>Already know your next adventure?</h2>
+            <p>Explore our experiences and choose your preferred date with live availability.</p>
+            <BokunEmbed />
+            <Link className="primary-btn" to="/activities">Book an experience <i className="pi pi-arrow-up-right" aria-hidden="true" /></Link>
+          </section>
         </div>
         <aside className="contact-panel">
           <img

@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerBokun } from '../bokun-server.js';
+import { bokunEmbedConfig } from '../bokun-embed.js';
 import { catalogueProduct, filterCatalogue } from '../bokun-catalogue.js';
 import { readProductLists } from '../bokun-product-lists.js';
 
@@ -223,4 +224,41 @@ test('Bókun checkout signs requests, restricts options, verifies status, and pr
     for (const key of Object.keys(process.env)) if (!(key in oldEnv)) delete process.env[key];
     Object.assign(process.env, oldEnv); rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('Bókun embed uses the booking channel and product list and never returns API credentials', async () => {
+  const channel = '36b9ea44-6f32-4951-a211-a2228caf9674';
+  const previous = { ...process.env };
+  Object.assign(process.env, {
+    BOKUN_ACCESS_KEY: 'secret-access-should-not-leak', BOKUN_SECRET_KEY: 'secret-key-should-not-leak', SMTP_PASSWORD: 'smtp-secret-should-not-leak',
+    BOKUN_BOOKING_CHANNEL_UUID: channel, BOKUN_BOOKING_UUID: 'not-used-when-channel-is-set', BOKUN_PRODUCT_LIST_IDS: '115592,22', VITE_BOKUN_WIDGET_URL: '',
+  });
+  const app = express(); app.use(express.json()); registerBokun(app);
+  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const direct = bokunEmbedConfig();
+    assert.equal(direct.loaderUrl, `https://widgets.bokun.io/assets/javascripts/apps/build/BokunWidgetsLoader.js?bookingChannelUUID=${channel}`);
+    assert.equal(direct.widgetUrl, `https://widgets.bokun.io/online-sales/${channel}/product-list/115592`);
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/bokun/embed`);
+    const body = await response.json();
+    const serialized = JSON.stringify(body);
+    assert.equal(response.status, 200);
+    assert.deepEqual(body, { enabled: true, loaderUrl: direct.loaderUrl, widgetUrl: direct.widgetUrl });
+    assert.equal(serialized.includes('secret-access-should-not-leak'), false);
+    assert.equal(serialized.includes('secret-key-should-not-leak'), false);
+    assert.equal(serialized.includes('smtp-secret-should-not-leak'), false);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    for (const key of Object.keys(process.env)) if (!(key in previous)) delete process.env[key];
+    Object.assign(process.env, previous);
+  }
+});
+
+test('blank widget URL uses the product list, the booking UUID alias works, and unsafe widget URLs stay disabled', () => {
+  const channel = '36b9ea44-6f32-4951-a211-a2228caf9674';
+  assert.equal(bokunEmbedConfig({ BOKUN_BOOKING_UUID: channel, BOKUN_PRODUCT_LIST_IDS: '115592' }).widgetUrl, `https://widgets.bokun.io/online-sales/${channel}/product-list/115592`);
+  assert.equal(bokunEmbedConfig({ BOKUN_BOOKING_CHANNEL_UUID: channel, VITE_BOKUN_WIDGET_URL: 'https://widgets.bokun.io/online-sales/channel/experience/1' }).widgetUrl, 'https://widgets.bokun.io/online-sales/channel/experience/1');
+  assert.equal(bokunEmbedConfig({ BOKUN_BOOKING_CHANNEL_UUID: channel, BOKUN_PRODUCT_LIST_IDS: '115592', VITE_BOKUN_WIDGET_URL: 'https://evil.example/widget' }).enabled, false);
+  assert.equal(bokunEmbedConfig({ BOKUN_BOOKING_CHANNEL_UUID: 'not-a-uuid', BOKUN_PRODUCT_LIST_IDS: '115592' }).enabled, false);
+  assert.equal(bokunEmbedConfig({}).enabled, false);
 });
