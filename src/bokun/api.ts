@@ -48,7 +48,8 @@ export interface CheckoutResult {
   redirectRequest?: { url: string; method: string; parameters?: { name: string; value: string }[] };
   travelDocuments?: { activityTickets?: { productTitle: string; ticket: string }[] };
 }
-const base = (import.meta.env.VITE_BOKUN_API_BASE_URL || '').replace(/\/$/, '');
+const configuredBase = (import.meta.env.VITE_BOKUN_API_BASE_URL || '').replace(/\/$/, '');
+const base = import.meta.env.DEV ? '' : configuredBase;
 export async function downloadVoucher(checkoutId: string | undefined, documentId: string, verificationToken?: string) {
   const path = verificationToken ? '/lookup' : `/cart/${encodeURIComponent(checkoutId || '')}`;
   const response = await fetch(`${base}/api/bokun${path}/documents/${encodeURIComponent(documentId)}`, { headers: verificationToken ? { Authorization: `Bearer ${verificationToken}` } : {} });

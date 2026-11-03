@@ -5,9 +5,13 @@ import { applyBookingEnvFile } from './load-booking-env.js'
 
 applyBookingEnvFile()
 
+function filled(env: Record<string, string | undefined>) {
+  return Object.fromEntries(Object.entries(env).filter(([, value]) => String(value ?? '').trim() !== ''))
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env }
+  const env = { ...filled(loadEnv(mode, process.cwd(), '')), ...filled(process.env) }
   const embed = bokunEmbedConfig(env)
   return {
     plugins: [react()],

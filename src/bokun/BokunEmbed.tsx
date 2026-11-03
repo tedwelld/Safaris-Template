@@ -1,5 +1,5 @@
-const loaderUrl = officialBokunUrl(__BOKUN_EMBED_LOADER_URL__, 'loader');
-const widgetUrl = officialBokunUrl(__BOKUN_EMBED_WIDGET_URL__, 'widget');
+const loaderUrl = officialBokunUrl(import.meta.env.VITE_BOKUN_LOADER_URL || __BOKUN_EMBED_LOADER_URL__, 'loader');
+const widgetUrl = officialBokunUrl(import.meta.env.VITE_BOKUN_WIDGET_URL || __BOKUN_EMBED_WIDGET_URL__, 'widget');
 
 function officialBokunUrl(value: string | undefined, kind: 'loader' | 'widget') {
   if (!value) return '';

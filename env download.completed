@@ -1,19 +1,19 @@
 # Enquiry API (public URL; POST /api/lead)
-VITE_API_BASE_URL=http://localhost:3001
+VITE_API_BASE_URL=https://www.dovejourneytours.com
 
 # Custom Bókun pages. Server-only credentials; NEVER use a VITE_ prefix for keys.
 BOKUN_API_BASE=https://api.bokun.io
 BOKUN_ACCESS_KEY=cd255032f3da442fb98c35588256db3c
 BOKUN_SECRET_KEY=5fb10cd5d36e450297b8e753febc05c2
 BOKUN_CURRENCY=USD
-# Exact public frontend origin for payment return URLs (use localhost in development)
-PUBLIC_SITE_URL=http://localhost:5173
+# Exact public frontend origin for payment return URLs
+PUBLIC_SITE_URL=https://www.dovejourneytours.com
 # Only enable when your booking channel explicitly allows booking without online payment
 BOKUN_ALLOW_PAY_LATER=false
 # Private persistent checkout records (single backend process); defaults to .bokun-checkouts
 BOKUN_STATE_DIRECTORY=
-# Leave blank for same-origin /api; set to backend origin when hosted separately
-VITE_BOKUN_API_BASE_URL=
+# Public booking API origin. Local development still uses the Vite proxy.
+VITE_BOKUN_API_BASE_URL=https://www.dovejourneytours.com
 
 # Server-only SMTP settings for booking email verification.
 SMTP_HOST=smtp.itanywhere.africa
@@ -24,10 +24,10 @@ SMTP_PASSWORD=N97u@27e8
 SMTP_FROM="Dove Journey Tours <noreply@shearwatervf.com>"
 EMAIL_FROM="Dove Journey Tours <noreply@shearwatervf.com>"
 
-# Reserved for a future live PayPal integration; current server is a mock
-VITE_PAYPAL_CLIENT_ID=
-# Optional Bókun widget URL; leave blank if the application does not use it
-VITE_BOKUN_WIDGET_URL=
+# PayPal is not connected yet, so no client id is set.
+# Official Bókun product-list embed. Both values are public and required in the Vite build.
+VITE_BOKUN_LOADER_URL=https://widgets.bokun.io/assets/javascripts/apps/build/BokunWidgetsLoader.js?bookingChannelUUID=36b9ea44-6f32-4951-a211-a2228caf9674
+VITE_BOKUN_WIDGET_URL=https://widgets.bokun.io/online-sales/36b9ea44-6f32-4951-a211-a2228caf9674/product-list/115592
 
 # Public contact details — replace before launch
 VITE_EMAIL_SUPPORT=admin@dovejourneys.com
