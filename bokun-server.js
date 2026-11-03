@@ -21,7 +21,7 @@ export function registerBokun(app) {
   const checkouts = new Map();
   const sendBookingEmail = createBookingEmailSender();
   const notificationsInProgress = new Set();
-  const stateDirectory = resolve(process.env.BOKUN_STATE_DIRECTORY || '.bokun-checkouts');
+  const stateDirectory = resolve(process.env.BOKUN_STATE_DIRECTORY || (process.env.VERCEL ? '/tmp/bokun-checkouts' : '.bokun-checkouts'));
   function getState(uuid) {
     if (checkouts.has(uuid)) return checkouts.get(uuid);
     const file = resolve(stateDirectory, `${uuid}.json`);

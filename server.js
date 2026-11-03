@@ -45,6 +45,11 @@ app.post('/api/paypal/create-order', async (req, res) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`Dove Journeys backend running on http://localhost:${port}`);
-});
+export default app;
+
+// Vercel invokes the exported app. Local development starts the listener.
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`Dove Journeys backend running on http://localhost:${port}`);
+  });
+}

@@ -6,5 +6,12 @@ export const whatsappUrl = whatsappNumber
   ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`
   : "";
 
-const poweredByWhatsappNumber = (import.meta.env.VITE_AXENTRA_WHATSAPP_NUMBER || "").replace(/\D/g, "");
-export const poweredByWhatsappUrl = poweredByWhatsappNumber ? `https://wa.me/${poweredByWhatsappNumber}` : "";
+function developerCreditUrl(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}([/?#].*)?$/i.test(trimmed)) return `https://${trimmed}`;
+  const digits = trimmed.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : "";
+}
+export const poweredByWhatsappUrl = developerCreditUrl(import.meta.env.VITE_AXENTRA_WHATSAPP_NUMBER || "");
