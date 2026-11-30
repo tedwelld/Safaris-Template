@@ -27,6 +27,7 @@ dist-ssr
 # Local environment configuration
 .env
 .env.*
+env download.completed
 !.env.example
 
 # Public contact defaults required by production builds

@@ -4,9 +4,8 @@ import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { registerBokun } from './bokun-server.js';
 import { applyBookingEnvFile } from './load-booking-env.js';
-import { applyBookingEnvFile } from './load-booking-env.js';
 
-// The shared Downloads env file is the local source. Vercel uses its own environment when that file is absent.
+// Local development reads ignored project settings; deployments use their configured environment variables.
 applyBookingEnvFile();
 if (existsSync('.env')) loadEnvFile('.env');
 
