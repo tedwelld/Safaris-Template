@@ -26,7 +26,7 @@ export function ActivitiesPage() {
   function changePage(nextPage: number) {
     const next = new URLSearchParams(params); next.set('page', String(nextPage)); setParams(next);
   }
-  return <div className="route-page bk-page"><section className="bk-catalog-hero"><img src="/images/elephants-golden.jpg" alt="Elephants in the African evening light" /><div><span className="eyebrow">DOVE JOURNEYS ACTIVITIES</span><h1>Find your next<br /><em>unforgettable moment.</em></h1><p>Explore our activities. Choose your day. Make it yours.</p></div></section>
+  return <div className="route-page bk-page"><section className="bk-catalog-hero"><img src="/images/elephants-golden.jpg" alt="Elephants in the African evening light" /><div><span className="eyebrow">God Loves You Enterprises ACTIVITIES</span><h1>Find your next<br /><em>unforgettable moment.</em></h1><p>Explore our activities. Choose your day. Make it yours.</p></div></section>
     <section className="section-wrap"><div className="bk-toolbar"><div><span className="eyebrow">A LITTLE CLOSER TO THE WILD</span><h2>Extraordinary experiences.</h2></div><Link className="text-link" to="/cart"><i className="pi pi-shopping-bag" aria-hidden="true" /> Your selection</Link></div>
       <form className="bk-filters" key={`${query}:${Boolean(data)}`} onSubmit={event => {
         event.preventDefault();

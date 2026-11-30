@@ -46,5 +46,5 @@ app.post('/api/paypal/create-order', async (req, res) => {
 });
 
 app.listen(port, () => {
-  console.log(`Dove Journeys backend running on http://localhost:${port}`);
+  console.log(`God Loves You Enterprises backend running on http://localhost:${port}`);
 });

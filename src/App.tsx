@@ -20,7 +20,7 @@ import { BookingBoundary } from './bokun/BookingBoundary';
 const navItems = [
   { label: "Home", to: "/", icon: "pi-home" },
   { label: "Activities", to: "/activities", icon: "pi-compass" },
-  { label: "The Dove Journeys way", to: "/about", icon: "pi-users" },
+  { label: "The God Loves You Enterprises way", to: "/about", icon: "pi-users" },
   { label: "Safari essentials", to: "/faq", icon: "pi-question-circle" },
   { label: "Get in touch", to: "/contact", icon: "pi-envelope" },
 ];
@@ -29,8 +29,8 @@ import { supportEmail, poweredByWhatsappUrl } from "./config";
 
 function Brand() {
   return (
-    <Link to="/" className="brand" aria-label="Dove Journeys home">
-      <img className="brand-logo" src="/images/dove-journeys-transparent.png" alt="Dove Journeys — Your journey changes lives" width="1862" height="845" />
+    <Link to="/" className="brand" aria-label="God Loves You Enterprises home">
+      <img className="brand-logo" src="/images/dove-journeys-transparent.png" alt="God Loves You Enterprises — Your journey changes lives" width="1862" height="845" />
     </Link>
   );
 }
@@ -203,7 +203,7 @@ function App() {
             <Link to="/activities">All activities & experiences</Link>
             <Link to="/cart">Your booking selection</Link>
             <Link to="/my-booking">Find my booking & vouchers</Link>
-            <Link to="/about">The Dove Journeys way</Link>
+            <Link to="/about">The God Loves You Enterprises way</Link>
             <Link to="/faq">Safari essentials</Link>
           </div>
           <div>
@@ -216,7 +216,7 @@ function App() {
         </div>
         <div className="footer-bottom">
           <span>
-            © {new Date().getFullYear()} Dove Journeys. All rights reserved.
+            © {new Date().getFullYear()} God Loves You Enterprises. All rights reserved.
           </span>
           {poweredByWhatsappUrl && (
             <a className="powered-by" href={poweredByWhatsappUrl} target="_blank" rel="noreferrer">

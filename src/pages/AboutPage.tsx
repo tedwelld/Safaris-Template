@@ -9,7 +9,7 @@ export function AboutPage() {
           alt="Elephants in warm evening light"
           fetchPriority="high"
         />
-        <span className="eyebrow">THE DOVE JOURNEYS WAY</span>
+        <span className="eyebrow">THE God Loves You Enterprises WAY</span>
         <h1>
           A love of Africa.
           <br />

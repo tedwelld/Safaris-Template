@@ -1,6 +1,6 @@
-# Dove Journeys
+# God Loves You Enterprises
 
-A React, TypeScript, and Vite safari website inspired by Micato's editorial travel presentation, with original Dove Journeys branding and copy.
+A React, TypeScript, and Vite safari website inspired by Micato's editorial travel presentation, with original God Loves You Enterprises branding and copy.
 
 ## Local development
 
@@ -10,7 +10,7 @@ Run `npm install` and `npm run dev`. Use `npm run build` for production and `npm
 
 - Home: full-width photography, destination links, and travel styles.
 - Activities: live Bókun product catalogue at `/activities`, with product search, destination/category/duration/price filters, sorting, pagination and links to booking details.
-- About: the Dove Journeys approach and travel philosophy.
+- About: the God Loves You Enterprises approach and travel philosophy.
 - Booking: personalised itinerary enquiry; bookable Bókun experiences use the separate catalogue and checkout below.
 - Contact: enquiry form, email, and optional WhatsApp.
 - FAQs: keyboard-accessible expandable answers.
@@ -48,7 +48,7 @@ Additional cinematic photography (Unsplash):
 - Namib dunes, Andreas Felske: https://unsplash.com/photos/nt66_G8DCBM
 - Resting lion, Steffen Wienberg: https://unsplash.com/photos/Dl4foQja1r8
 
-## Dove Journeys branding and theme
+## God Loves You Enterprises branding and theme
 
 The supplied logo is split at its horizontal divider into `public/images/dove-journeys-light.png` and `public/images/dove-journeys-dark.png`. The original split panels are retained as source assets. The header and footer now use `public/images/dove-journeys-transparent.png` with real alpha transparency. The light header darkens the artwork using CSS for contrast; dark mode and the dark footer retain its cream colour. The site does not infer daylight from location or time.
 
@@ -62,13 +62,13 @@ Public contact links use `VITE_EMAIL_SUPPORT` and `VITE_WHATSAPP_NUMBER` from `.
 
 `src/data/activities.ts` holds the Victoria Falls and Livingstone activity descriptions and per-person USD rates. Rates are deliberately `null` until approved; add numeric `priceUsd` values to enable numerical totals. Mixed priced/unpriced selections show a priced subtotal and require a final quote. The same data drives catalogue cards, selection, summaries and email drafts. Published rates are not a payment demand; availability, child rates and extra fees need confirmation.
 
-Activity context was checked against https://www.zambiatourism.com/activities/livingstone/, https://www.zambiatourism.com/activities/adventure/livingstone-island/ and https://www.victoriafalls-guide.net/victoria-falls-activities.html. These sources establish regional activities, not Dove Journeys supplier agreements or rates. Confirm operational arrangements before accepting bookings.
+Activity context was checked against https://www.zambiatourism.com/activities/livingstone/, https://www.zambiatourism.com/activities/adventure/livingstone-island/ and https://www.victoriafalls-guide.net/victoria-falls-activities.html. These sources establish regional activities, not God Loves You Enterprises supplier agreements or rates. Confirm operational arrangements before accepting bookings.
 
 The first-visit notice stores accept/decline under `dove-journeys-terms-v1`. Both choices allow browsing and questions. The footer reopens the notice. Booking requests and online checkout require a separate acknowledgement. `/terms` distinguishes enquiries from online bookings and directs guests to each supplier’s cancellation policy.
 
 ## Custom Bókun booking flow
 
-Adapted from the Bókun components in `D:/Repos/Websites/CaracalSafaris`, with Dove Journeys branding and native React Router pages:
+Adapted from the Bókun components in `D:/Repos/Websites/CaracalSafaris`, with God Loves You Enterprises branding and native React Router pages:
 
 - Homepage: product/date availability form below the hero, with live departures and a handoff that preserves the chosen date and departure in the product booking panel. Flexible passes link directly to their booking options.
 - Homepage product display: up to three products from the Bókun catalogue, with photos, descriptions and links to product details. “View all activities” opens the full catalogue.

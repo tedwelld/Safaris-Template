@@ -49,7 +49,7 @@ export function HomePage() {
         <span>Local knowledge. Lasting memories.</span>
       </div>
       <section id="discover" className="intro-section">
-        <span className="eyebrow">WELCOME TO DOVE JOURNEYS</span>
+        <span className="eyebrow">WELCOME TO God Loves You Enterprises</span>
         <h2>
           There’s Africa.
           <br />
@@ -61,7 +61,7 @@ export function HomePage() {
           for. We bring them together in a safari that feels entirely your own.
         </p>
         <Link className="text-link" to="/about">
-          Discover the Dove Journeys way <i className="pi pi-arrow-up-right" aria-hidden="true" />
+          Discover the God Loves You Enterprises way <i className="pi pi-arrow-up-right" aria-hidden="true" />
         </Link>
       </section>
       <FeaturedProducts />
@@ -268,7 +268,7 @@ export function HomePage() {
           A quieter mind. A wider horizon. A collection of moments to carry with
           you, long after the journey home.
         </blockquote>
-        <span className="eyebrow">THE SPIRIT OF DOVE JOURNEYS</span>
+        <span className="eyebrow">THE SPIRIT OF God Loves You Enterprises</span>
       </section>
     </div>
   );

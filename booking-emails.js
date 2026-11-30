@@ -44,15 +44,15 @@ export function createBookingEmailSender() {
       const customer = booking.customer || {};
       const name = [customer.firstName, customer.lastName].map(clean).filter(Boolean).join(' ');
       await transport.sendMail({ from, to: adminRecipients.join(', '), subject: `New confirmed booking ${clean(booking.confirmationCode)}`,
-        text: `A booking has been confirmed through the Dove Journeys website.\n\n${summary}\n\nGuest: ${name || 'Not provided'}\nGuest email: ${clean(customer.email) || 'Not provided'}\nGuest phone: ${clean(customer.phoneNumber || customer.phone) || 'Not provided'}` });
+        text: `A booking has been confirmed through the God Loves You Enterprises website.\n\n${summary}\n\nGuest: ${name || 'Not provided'}\nGuest email: ${clean(customer.email) || 'Not provided'}\nGuest phone: ${clean(customer.phoneNumber || customer.phone) || 'Not provided'}` });
       return true;
     }
     const email = clean(booking.customer?.email);
     if (!email) return false;
     const name = clean(booking.customer?.firstName) || 'traveller';
     const bookingUrl = new URL('/my-booking', process.env.PUBLIC_SITE_URL || 'http://localhost:5173').href;
-    await transport.sendMail({ from, to: { address: email }, subject: `Your Dove Journeys booking ${clean(booking.confirmationCode)} is confirmed`,
-      text: `Hello ${name},\n\nYour Dove Journeys booking is confirmed. Keep this reference for your records.\n\n${summary}\n\nYou can view your booking and available vouchers at ${bookingUrl}.\n\nThank you for choosing Dove Journeys.` });
+    await transport.sendMail({ from, to: { address: email }, subject: `Your God Loves You Enterprises booking ${clean(booking.confirmationCode)} is confirmed`,
+      text: `Hello ${name},\n\nYour God Loves You Enterprises booking is confirmed. Keep this reference for your records.\n\n${summary}\n\nYou can view your booking and available vouchers at ${bookingUrl}.\n\nThank you for choosing God Loves You Enterprises.` });
     return true;
   };
 }

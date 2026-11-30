@@ -12,8 +12,8 @@ function smtpSender() {
     disableFileAccess: true, disableUrlAccess: true,
   });
   return async ({ email, code }) => {
-    await transport.sendMail({ from: SMTP_FROM, to: { address: email }, subject: 'Your Dove Journeys verification code',
-      text: `Your verification code is ${code}.\n\nEnter this code on the Dove Journeys booking lookup page. It expires in 10 minutes and can be used once.\n\nDo not share this code. If you did not request it, you can ignore this message.`,
+    await transport.sendMail({ from: SMTP_FROM, to: { address: email }, subject: 'Your God Loves You Enterprises verification code',
+      text: `Your verification code is ${code}.\n\nEnter this code on the God Loves You Enterprises booking lookup page. It expires in 10 minutes and can be used once.\n\nDo not share this code. If you did not request it, you can ignore this message.`,
     });
   };
 }

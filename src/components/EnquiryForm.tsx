@@ -22,7 +22,7 @@ export function EnquiryForm({ interest = '', planning = false }: { interest?: st
     const data = new FormData(event.currentTarget);
     const lines = chosen.map(item => `${item.title} (${item.region}): ${item.priceUsd === null ? 'Quote required' : `${money(item.priceUsd)} x ${pax} = ${money(item.priceUsd * pax)}`}`);
     const body = [`Request: ${kind}`, `Name: ${data.get('name')}`, `Reply email: ${data.get('email')}`, `Dates: ${start || 'Flexible'} to ${data.get('endDate') || start || 'Flexible'}`, `Number of pax: ${pax}`, '', 'Selected activities:', ...lines, chosen.length ? `Total (USD): ${total.complete ? money(total.subtotal) : 'Quote required — unpriced activities are not included in the subtotal'}` : 'No activity selected — general request', `Priced subtotal (USD): ${money(total.subtotal)}`, 'Fees, transfers and child rates to be confirmed.', '', `Message: ${data.get('message')}`, `Booking request terms acknowledged: ${data.get('terms') ? 'Yes' : 'Not applicable'}`].join('\n');
-    setEmailDraft(`mailto:${supportEmail}?subject=${encodeURIComponent(`Dove Journeys ${kind} — ${data.get('name')}`)}&body=${encodeURIComponent(body)}`);
+    setEmailDraft(`mailto:${supportEmail}?subject=${encodeURIComponent(`God Loves You Enterprises ${kind} — ${data.get('name')}`)}&body=${encodeURIComponent(body)}`);
     setPrepared(true);
   }
   return <form className="contact-form" onSubmit={submit} onChange={() => setPrepared(false)}>

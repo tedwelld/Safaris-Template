@@ -9,7 +9,7 @@ app.use(express.json());
 const product = {
   id: 101, title: 'Zambezi sunset cruise', excerpt: 'Slow down. Watch the river turn to gold. A remarkable evening on the upper Zambezi.',
   description: 'Set out on the upper Zambezi as the afternoon light softens. Enjoy the river, its islands and the wildlife along the banks.\nYour guide shares the stories of this extraordinary landscape as you cruise towards sunset.',
-  vendor: { title: 'Dove Journeys · LOCAL TEST DATA' }, keyPhoto: { originalUrl: '/images/elephants-golden.jpg' }, photos: [{ originalUrl: '/images/safari.jpg' }],
+  vendor: { title: 'God Loves You Enterprises · LOCAL TEST DATA' }, keyPhoto: { originalUrl: '/images/elephants-golden.jpg' }, photos: [{ originalUrl: '/images/safari.jpg' }],
   bookingType: 'DATE_AND_TIME', capacityType: 'LIMITED', durationHours: 2,
   pricingCategories: [{ id: 1, title: 'Adults', minAge: 12 }, { id: 2, title: 'Children', minAge: 4, maxAge: 11 }],
   inclusions: ['Guided river cruise', 'Refreshments'], exclusions: ['River fees'],
