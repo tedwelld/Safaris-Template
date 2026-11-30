@@ -16,7 +16,7 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      globals: globals.browser,
+      globals: { ...globals.browser, __BOKUN_EMBED_LOADER_URL__: 'readonly', __BOKUN_EMBED_WIDGET_URL__: 'readonly' },
     },
   },
 ])

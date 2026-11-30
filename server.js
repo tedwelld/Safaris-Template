@@ -3,9 +3,11 @@ import cors from 'cors';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { registerBokun } from './bokun-server.js';
+import { applyBookingEnvFile } from './load-booking-env.js';
+import { applyBookingEnvFile } from './load-booking-env.js';
 
-// Match the local environment file used by Vite; deployment variables take precedence.
-if (existsSync('.env.local')) loadEnvFile('.env.local');
+// The shared Downloads env file is the local source. Vercel uses its own environment when that file is absent.
+applyBookingEnvFile();
 if (existsSync('.env')) loadEnvFile('.env');
 
 const app = express();
@@ -45,6 +47,11 @@ app.post('/api/paypal/create-order', async (req, res) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`God Loves You Enterprises backend running on http://localhost:${port}`);
-});
+export default app;
+
+// Vercel invokes the exported app. Local development starts the listener.
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`God Loves You Enterprises backend running on http://localhost:${port}`);
+  });
+}
